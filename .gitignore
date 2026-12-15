@@ -1,11 +1,32 @@
+# 依赖与构建产物
 node_modules/
 dist/
-.env
-.env.local
-.env.development.local
-.env.production.local
 .venv/
 __pycache__/
 *.pyc
 *.tsbuildinfo
-data/
+
+# 本机密钥与本地覆盖配置（.env.example / .env.offline.example 需要提交）
+.env
+.env.local
+.env.*
+!.env.example
+!.env.offline.example
+
+# 运行时数据目录：只忽略仓库根目录与后端的数据目录，
+# 不要把 frontend/src/data 这类源码目录一起忽略掉。
+/data/
+/backend/data/
+# 代码执行的临时工作目录（沙箱运行时生成）
+/.labpilot-exec/
+
+# 日志与系统垃圾文件
+*.log
+.DS_Store
+Thumbs.db
+
+# 本地个人文件与生成图片（不推送）
+/demo/demo_result_bad.png
+/docs/LabPilot项目介绍与海报设计需求.docx
+/docs/后端源码讲解手册.md
+/海报.jpg

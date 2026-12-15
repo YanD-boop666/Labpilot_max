@@ -11,6 +11,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <nav className="top-nav" aria-label="主导航">
         <NavLink to="/" end>首页</NavLink>
         <NavLink to="/experiments/demo/workspace">实验工作台</NavLink>
+        <NavLink to="/teacher">教师视图</NavLink>
       </nav>
       <span className="demo-pill"><span className="demo-dot" /> LabPilot Agent 工作台</span>
     </header>

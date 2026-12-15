@@ -6,6 +6,7 @@ import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest.mock import patch
 
+import isolation  # noqa: F401  必须早于 app.main，避免读取本机 .env 的本地模型配置
 from app.schemas.agent import AgentRequest
 from app.services.agent import AgentService
 
@@ -147,6 +148,117 @@ class AgentServiceTests(unittest.TestCase):
         finally:
             server.shutdown()
             server.server_close()
+
+
+class ResponseCoercionTests(unittest.TestCase):
+    """模型返回的字段类型不规范时，不应整条结果作废（真实踩过的坑）。"""
+
+    def test_numeric_step_and_missing_lists_are_coerced(self):
+        service = AgentService()
+        payload = AgentRequest(action="generate_hint", current_step={"id": 3, "title": "算法实现"})
+        response = service._validated_response(payload, {
+            "step": 3,                      # 模型把步骤写成数字
+            "hint": 1.5,                    # 数字提示
+            "next_action": "重新运行",
+            "hint_level": "2",              # 字符串层数
+            "severity": "HIGH",             # 大写
+            "possible_causes": "顺序不一致",  # 字符串代替数组
+            "learning_points": None,
+        })
+        self.assertEqual(response.step, "3")
+        self.assertEqual(response.hint, "1.5")
+        self.assertEqual(response.hint_level, 2)
+        self.assertEqual(response.severity, "high")  # 大小写不敏感，规范为小写
+        self.assertEqual(response.possible_causes, ["顺序不一致"])
+        self.assertEqual(response.learning_points, [])
+
+    def test_illegal_severity_falls_back(self):
+        service = AgentService()
+        payload = AgentRequest(action="diagnose_error")
+        response = service._validated_response(payload, {"diagnosis": "顺序不对", "severity": "critical"})
+        self.assertEqual(response.severity, "medium")
+
+
+class VisionFallbackMessageTests(unittest.TestCase):
+    """兜底文案不能把"调用失败"说成"没配置"，这会误导排查。"""
+
+    def test_configured_but_failed_reports_failure(self):
+        response = AgentService().fallback(
+            AgentRequest(action="analyze_image"), "cloud 模型：provider request timed out"
+        )
+        self.assertIn("调用未成功", response.diagnosis)
+        self.assertIn("重试", response.next_action)
+        self.assertNotIn("没有配置", response.image_summary)
+
+    def test_unconfigured_reports_missing_config(self):
+        response = AgentService().fallback(AgentRequest(action="analyze_image"))
+        self.assertIn("没有配置", response.image_summary)
+        self.assertIn("AI_VISION_MODEL", response.diagnosis)
+
+
+class StreamTraceTests(unittest.IsolatedAsyncioTestCase):
+    """流式接口只负责"把过程讲清楚"，判定逻辑与 run() 完全一致。"""
+
+    def _env(self):
+        return patch.dict(os.environ, {
+            "AI_PROVIDER": "cloud",
+            "AI_BASE_URL": "http://127.0.0.1:9/v1",
+            "AI_API_KEY": "test",
+            "AI_TEXT_MODEL": "test",
+        })
+
+    async def test_stream_emits_stage_trace_and_result(self):
+        service = AgentService()
+        payload = AgentRequest(action="generate_hint", current_step={"id": 3, "title": "算法实现"})
+        events = []
+        with self._env(), patch.object(service, "_call_model", return_value={"hint": "检查角点顺序", "next_action": "重新运行"}):
+            async for event in service.stream(payload):
+                events.append(event)
+        kinds = [event["type"] for event in events]
+        self.assertEqual(kinds[0], "stage")
+        self.assertIn("trace", kinds)
+        self.assertEqual(kinds[-1], "result")
+        self.assertEqual(events[-1]["response"]["source"], "model")
+        self.assertEqual(events[-1]["response"]["hint"], "检查角点顺序")
+
+    async def test_stream_falls_back_and_says_why(self):
+        service = AgentService()
+        payload = AgentRequest(action="generate_hint")
+        events = []
+        with self._env(), patch.object(service, "_call_model", side_effect=RuntimeError("boom")):
+            async for event in service.stream(payload):
+                events.append(event)
+        self.assertEqual(events[-1]["type"], "result")
+        self.assertEqual(events[-1]["response"]["source"], "fallback")
+        failed = [event for event in events if event["type"] == "trace" and event.get("state") == "failed"]
+        self.assertTrue(failed, "降级时必须给出失败轨迹")
+
+
+class ChainBudgetTests(unittest.IsolatedAsyncioTestCase):
+    """候选链总预算：首个模型失败后不应无止境地等下一个慢模型。"""
+
+    async def test_budget_skips_remaining_providers(self):
+        service = AgentService()
+        payload = AgentRequest(action="generate_hint", current_step={"id": 3, "title": "算法实现"})
+        calls = []
+
+        def fake_call(_payload, provider):
+            calls.append(provider.name)
+            raise RuntimeError("boom")
+
+        with patch.dict(os.environ, {
+            "AI_PROVIDER": "cloud",
+            "AI_BASE_URL": "http://127.0.0.1:9/v1",
+            "AI_API_KEY": "test",
+            "AI_TEXT_MODEL": "test",
+            "AI_LOCAL_BASE_URL": "http://127.0.0.1:9/v1",
+            "AI_LOCAL_TEXT_MODEL": "local-model",
+            "AI_CHAIN_BUDGET_SECONDS": "0",
+        }), patch.object(service, "_call_model", side_effect=fake_call):
+            response = await service.run(payload)
+
+        self.assertEqual(response.source, "fallback")
+        self.assertEqual(len(calls), 1, "预算用尽后不应再尝试第二个候选")
 
 
 if __name__ == "__main__":

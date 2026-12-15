@@ -1,0 +1,28 @@
+# 依赖与产物
+**/node_modules
+**/.venv
+frontend/dist
+**/__pycache__
+*.pyc
+*.tsbuildinfo
+
+# 本机密钥（进入容器用 env_file / 挂载 .env）
+.env
+**/.env
+.env.local
+.env.*.local
+
+# 运行时数据与临时目录
+/.labpilot-exec
+/data
+/backend/data
+
+# 无关内容
+.git
+.gitignore
+.idea
+demo
+docs
+*.log
+.DS_Store
+Thumbs.db

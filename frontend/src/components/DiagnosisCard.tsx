@@ -14,20 +14,48 @@ const severityLabels = {
 const problemTypeLabels: Record<string, string> = {
   point_order: '点位顺序错误',
   runtime_error: '运行错误',
+  incorrect_output: '输出结果不正确',
   insufficient_evidence: '证据不足',
+  evidence_insufficient: '证据不足',
+  evidence_inconsistent: '证据前后不一致',
+  evidence_ok: '证据校验通过',
   input_error: '输入数据异常',
   shape_mismatch: '数据形状不匹配',
   dependency_error: '依赖或环境错误',
   logic_error: '逻辑错误',
+  syntax_error: '语法或拼写错误',
+  algorithm_error: '算法实现问题',
+  unknown: '待进一步确认',
+}
+
+// 模型有时会直接回英文枚举值，这里统一翻成人话，避免代码值出现在界面上
+const nextActionLabels: Record<string, string> = {
+  check_correspondence: '核对源点与目标点的对应关系',
+  request_execution_evidence: '先补一次真实运行证据',
+  review_material: '回到指导书确认本步要求',
+  rerun_and_verify: '重新运行并核对输出',
+  compare_with_expected: '把实际输出与预期结果逐项对照',
+  ask_teacher: '带着证据请教师复核',
+}
+
+const CHINESE = /[\u4e00-\u9fa5]/
+
+/** 已知枚举翻中文；模型已给中文就原样用；纯英文标识不直接上屏。 */
+function humanize(value: string | undefined, labels: Record<string, string>, fallback: string): string {
+  const text = (value ?? '').trim()
+  if (!text) return fallback
+  const key = text.toLowerCase().replace(/[\s-]+/g, '_')
+  if (labels[key]) return labels[key]
+  if (CHINESE.test(text)) return text
+  return fallback
 }
 
 export function DiagnosisCard({ diagnosis, fallbackLocation }: DiagnosisCardProps) {
   const rulePassed = diagnosis.problem_type === 'demo_rule_pass'
   const severity = diagnosis.severity ?? 'medium'
   const causes = diagnosis.possible_causes?.filter(Boolean) ?? []
-  const problemType = diagnosis.problem_type
-    ? problemTypeLabels[diagnosis.problem_type] ?? diagnosis.problem_type.replaceAll('_', ' ')
-    : '实验问题'
+  const problemType = humanize(diagnosis.problem_type, problemTypeLabels, '待确认的问题类型')
+  const nextAction = humanize(diagnosis.next_action, nextActionLabels, '按上述建议完成一次验证后重新提交。')
 
   return <section className={`diagnosis-card severity-${severity} ${rulePassed ? 'demo-rule-pass' : ''}`} aria-label={rulePassed ? '演示规则复验卡' : 'AI 实验诊断卡'}>
     <header className="diagnosis-card-header">
@@ -62,7 +90,7 @@ export function DiagnosisCard({ diagnosis, fallbackLocation }: DiagnosisCardProp
 
     <div className="diagnosis-action next">
       <span className="action-marker">→</span>
-      <div><span className="diagnosis-section-label">下一步行动</span><p>{diagnosis.next_action || '先完成上述检查，再重新运行并提交结果复验。'}</p></div>
+      <div><span className="diagnosis-section-label">下一步行动</span><p title={diagnosis.next_action || undefined}>{nextAction}</p></div>
     </div>
 
     <footer className="diagnosis-card-footer">

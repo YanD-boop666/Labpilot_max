@@ -1,0 +1,22 @@
+# 仅用于"换电脑演示"：在陌生机器上还原一致的应用环境。
+# 日常演示请直接用 .\start.ps1（本地 Python + 本机 Ollama 更省资源）。
+services:
+  labpilot:
+    build: .
+    image: labpilot:latest
+    container_name: labpilot
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      # 容器内的后端要访问宿主机的 Ollama
+      AI_LOCAL_BASE_URL: http://host.docker.internal:11434/v1
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - labpilot_exec:/app/.labpilot-exec
+    ports:
+      - "127.0.0.1:8000:8000"
+
+volumes:
+  labpilot_exec:

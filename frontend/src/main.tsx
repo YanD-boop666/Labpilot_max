@@ -8,6 +8,7 @@ import { NewExperimentPage } from './pages/NewExperimentPage'
 import { ReviewPage } from './pages/ReviewPage'
 import { WorkspacePage } from './pages/WorkspacePage'
 import { CompletedPage } from './pages/CompletedPage'
+import { TeacherPage } from './pages/TeacherPage'
 import './styles.css'
 import './responsive.css'
 
@@ -31,6 +32,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             <Route path="/experiments/review" element={<ReviewPage />} />
             <Route path="/experiments/demo/workspace" element={<WorkspacePage />} />
             <Route path="/experiments/demo/completed" element={<CompletedPage />} />
+            <Route path="/teacher" element={<TeacherPage />} />
             <Route path="*" element={<HomePage />} />
           </Routes>
         </AppShell>

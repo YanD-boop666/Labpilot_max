@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>LabPilot 智实验 · 国赛答辩</title>
+<style>
+:root{
+  --ink:#17243a; --blue:#1d4ed8; --teal:#0f766e; --amber:#a65a0a; --red:#b0392f;
+  --line:#e1e8f1; --soft:#f6f8fb; --muted:#6b7c92; --card:#ffffff;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#dfe6ef;font-family:"Microsoft YaHei","PingFang SC",Inter,system-ui,sans-serif;color:var(--ink);
+  height:100vh;overflow:hidden;display:grid;place-items:center}
+.deck{position:relative;width:1280px;height:720px;transform-origin:center center}
+.slide{position:absolute;inset:0;width:1280px;height:720px;background:var(--card);padding:54px 64px;display:none;flex-direction:column;
+  box-shadow:0 10px 40px #17243a22;overflow:hidden}
+.slide.active{display:flex;animation:fade .32s ease}
+@keyframes fade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.kicker{font-size:12px;letter-spacing:1.6px;font-weight:800;color:var(--blue);text-transform:uppercase}
+h1{font-size:46px;line-height:1.2;letter-spacing:-1.5px;margin:14px 0 12px}
+h2{font-size:34px;line-height:1.25;letter-spacing:-1px;margin:10px 0 8px}
+h3{font-size:17px;margin:0 0 8px}
+.lead{font-size:16px;line-height:1.75;color:var(--muted);margin:0}
+.rule{height:2px;width:56px;background:var(--blue);margin:16px 0 0;border-radius:2px}
+.body{flex:1;display:flex;flex-direction:column;justify-content:center;gap:18px;min-height:0}
+.foot{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#9aa7b6;
+  border-top:1px solid var(--line);padding-top:10px;margin-top:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.card{border:1px solid var(--line);border-radius:12px;padding:18px 20px;background:#fff}
+.card.soft{background:var(--soft)}
+.card h3{color:var(--blue)}
+.card p{margin:6px 0 0;font-size:13.5px;line-height:1.7;color:var(--muted)}
+.card b{color:var(--ink)}
+.tag{display:inline-block;font-size:11px;font-weight:800;padding:4px 9px;border-radius:6px;background:#eaf1ff;color:var(--blue)}
+.tag.t{background:#e7f5f2;color:var(--teal)}
+.tag.r{background:#fdeceb;color:var(--red)}
+.tag.a{background:#fff3e5;color:var(--amber)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line)}
+th{font-size:11px;letter-spacing:.6px;color:#93a1b0;font-weight:800;text-transform:uppercase}
+td.y{color:var(--teal);font-weight:800}
+td.n{color:#b6c0cc}
+tr.me{background:#f2f7ff}
+tr.me td{font-weight:700;color:#1b3a6b}
+.pipe{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;align-items:stretch}
+.pipe .step{border:1px solid var(--line);border-radius:10px;padding:12px;background:#fff;position:relative}
+.pipe .step i{position:absolute;right:8px;top:6px;font-style:normal;font-size:11px;font-weight:800;color:#c3d0de}
+.pipe .step strong{display:block;font-size:13px;margin-bottom:4px}
+.pipe .step small{font-size:11px;color:var(--muted);line-height:1.5;display:block}
+.pipe .step.on{background:#eef4ff;border-color:#b9cdf0}
+.pipe .step.on strong{color:var(--blue)}
+.kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.kpi div{border:1px solid var(--line);border-radius:12px;padding:16px 18px;background:var(--soft)}
+.kpi strong{display:block;font-size:30px;line-height:1.1;color:#12294d}
+.kpi strong i{font-style:normal;font-size:14px;color:#7d8ea3}
+.kpi span{display:block;font-size:11.5px;color:var(--muted);margin-top:6px}
+.shot{position:relative;margin:0;border:1.5px dashed #b9cde5;border-radius:12px;background:#f8fbff;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;min-height:0}
+.shot img{width:100%;height:100%;object-fit:contain;display:none;background:#fff}
+.shot.has-img{border-style:solid;border-color:var(--line);background:#fff}
+.shot.has-img .shot-tip{display:none}
+.shot-tip{display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px;text-align:center}
+.shot-tip b{font-size:12px;color:var(--blue)}
+.shot-tip span{font-size:11px;color:#8ba0b6;line-height:1.6;max-width:420px}
+.quote{font-size:30px;line-height:1.5;letter-spacing:-.5px;font-weight:800}
+.quote em{font-style:normal;color:var(--blue)}
+.big{font-size:22px;line-height:1.6;color:#2b4566}
+.split{display:grid;grid-template-columns:1.1fr 1fr;gap:26px;align-items:center}
+.list{margin:0;padding-left:20px;font-size:14px;line-height:1.9;color:#33506f}
+.list li{margin:3px 0}
+.list li b{color:var(--ink)}
+.nav{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;
+  background:#17243ae6;color:#fff;padding:8px 14px;border-radius:99px;font-size:12px;backdrop-filter:blur(6px);z-index:9}
+.nav button{border:0;background:#ffffff1f;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;cursor:pointer}
+.nav button:hover{background:#ffffff33}
+.nav .pbar{width:120px;height:4px;border-radius:99px;background:#ffffff2e;overflow:hidden}
+.nav .pbar i{display:block;height:100%;background:#7ea6ff}
+.notes{position:fixed;right:18px;top:18px;width:380px;max-height:86vh;overflow:auto;background:#0f1b2ceb;color:#dbe6f3;
+  border-radius:12px;padding:16px 18px;font-size:12.5px;line-height:1.75;display:none;z-index:9}
+.notes.show{display:block}
+.notes h4{margin:0 0 8px;font-size:12px;letter-spacing:1px;color:#8fb4ee}
+.notes b{color:#fff}
+.notes time{display:inline-block;font-size:11px;color:#8ea3bd;margin-bottom:6px}
+@media print{
+  body{background:#fff;display:block;height:auto;overflow:visible}
+  .deck{width:auto;height:auto;transform:none!important}
+  .slide{position:static;display:flex!important;box-shadow:none;page-break-after:always;width:1280px;height:720px}
+  .nav,.notes{display:none!important}
+}
+@page{size:1280px 720px;margin:0}
+</style>
+</head>
+<body>
+<div class="deck" id="deck">
+
+<!-- 1 封面 -->
+<section class="slide active">
+  <div class="kicker">iCAN 2026 · AI 应用创新挑战赛 · 全国总决赛 · 软件赛道</div>
+  <h1 style="font-size:56px;margin-top:26px">LabPilot 智实验</h1>
+  <div class="big" style="margin-top:6px">可审计的实验过程智能体</div>
+  <div class="rule" style="width:90px;height:3px"></div>
+  <p class="lead" style="margin-top:22px;font-size:18px;max-width:760px">
+    学生提交的不再是一句「我改好了」，而是可以复现、可以核验的运行证据。
+  </p>
+  <div style="margin-top:auto;display:flex;gap:34px;font-size:13px;color:var(--muted)">
+    <span>参赛团队：________</span><span>指导教师：________</span><span>院校：________</span>
+  </div>
+  <div class="foot"><span>LabPilot 智实验</span><span>01 / 14</span></div>
+</section>
+
+<!-- 2 问题 -->
+<section class="slide">
+  <div class="kicker">Problem</div>
+  <h2>实验课最难的不是讲，是<em style="font-style:normal;color:var(--blue)">核</em></h2>
+  <div class="body split">
+    <div>
+      <ul class="list">
+        <li><b>学生看不见下一步</b>：报错之后靠试，搜到的答案常与指导书要求不匹配。</li>
+        <li><b>教师看不见过程</b>：一个班几十上百人，只能看到「交没交」，看不到「错几次、是否自己改对」。</li>
+        <li><b>通用 AI 看不见真相</b>：它能讲原理，却无法确认这段代码到底跑没跑过。</li>
+      </ul>
+      <p class="lead" style="margin-top:16px">缺的不是「会讲题的 AI」，而是<b style="color:var(--ink)">能核对过程的判据</b>。</p>
+    </div>
+    <figure class="shot" data-cap="S1 · 实验工作台的报错现场（可直接用首页或工作台截图）" style="height:330px">
+      <img src="shots/s1.png" alt="" onload="this.style.display='block';this.parentNode.classList.add('has-img')" />
+      <div class="shot-tip"><b>S1 截图待放入 shots/s1.png</b><span>建议：学生粘贴报错代码后、尚未运行的工作台，突出代码编辑器与"提交内容并诊断"按钮</span></div>
+    </figure>
+  </div>
+  <div class="foot"><span>问题：过程不可见</span><span>02 / 14</span></div>
+</section>
+
+<!-- 3 对比 -->
+<section class="slide">
+  <div class="kicker">Why not the existing</div>
+  <h2>四种做法，只有一种能给出<em style="font-style:normal;color:var(--blue)">过程证据</em></h2>
+  <div class="body">
+    <table>
+      <thead><tr><th style="width:28%">方案</th><th>能讲原理</th><th>能核对代码</th><th>能证明真的运行过</th><th>与指导书对齐</th><th>过程可追溯</th></tr></thead>
+      <tbody>
+        <tr><td>通用对话大模型</td><td class="y">✓</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n">—</td></tr>
+        <tr><td>MOOC 自动判题</td><td class="n">部分</td><td class="y">✓</td><td class="y">✓</td><td class="n">仅题库</td><td class="n">部分</td></tr>
+        <tr><td>教师人工批改</td><td class="y">✓</td><td class="n">抽查</td><td class="n">看截图</td><td class="y">✓</td><td class="n">无留痕</td></tr>
+        <tr class="me"><td>LabPilot 智实验</td><td class="y">✓</td><td class="y">✓</td><td class="y">沙箱执行 + 产物校验</td><td class="y">从指导书生成</td><td class="y">断言 / 轨迹留痕</td></tr>
+      </tbody>
+    </table>
+    <p class="lead" style="margin-top:6px">差异不在「答得多好」，而在「<b style="color:var(--ink)">判定依据是证据还是印象</b>」。</p>
+  </div>
+  <div class="foot"><span>差异化定位</span><span>03 / 14</span></div>
+</section>
+
+<!-- 4 证据链 -->
+<section class="slide">
+  <div class="kicker">Our answer · Evidence chain</div>
+  <h2>把实验过程变成一条<em style="font-style:normal;color:var(--blue)">可核验的证据链</em></h2>
+  <div class="body">
+    <div class="pipe">
+      <div class="step on"><i>01</i><strong>提交</strong><small>代码 / 报错文本</small></div>
+      <div class="step"><i>02</i><strong>执行</strong><small>受控沙箱真实运行</small></div>
+      <div class="step"><i>03</i><strong>采证</strong><small>退出码 / 输出 / 产物尺寸</small></div>
+      <div class="step on"><i>04</i><strong>判定</strong><small>按指导书断言逐条核验</small></div>
+      <div class="step"><i>05</i><strong>诊断</strong><small>模型只解释失败项</small></div>
+      <div class="step"><i>06</i><strong>复验</strong><small>改完重跑，通过才解锁</small></div>
+    </div>
+    <div class="grid3" style="margin-top:4px">
+      <div class="card soft"><h3>判定不由模型给</h3><p>通过与否来自 <b>退出码 + 标准输出 + 产物文件断言</b>，模型无法推翻执行结果。</p></div>
+      <div class="card soft"><h3>模型只做两件事</h3><p>解释失败原因、给分级提示；<b>不判定、不写完整答案</b>。</p></div>
+      <div class="card soft"><h3>全过程可回看</h3><p>每次运行留下指纹与断言明细，教师端按会话聚合。</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>核心机制</span><span>04 / 14</span></div>
+</section>
+
+<!-- 5 实拍：失败 -->
+<section class="slide">
+  <div class="kicker">Demo · 1 / 3 运行核验</div>
+  <h2>代码跑通了，结果却是废的</h2>
+  <div class="body">
+    <figure class="shot" data-cap="S2 · 工作台：本步验收 2/5 未通过 + 输入图与黑屏产物对比" style="flex:1;min-height:0">
+      <img src="shots/s2.png" alt="" onload="this.style.display='block';this.parentNode.classList.add('has-img')" />
+      <div class="shot-tip"><b>S2 截图待放入 shots/s2.png</b><span>关键画面：①「本步验收 2 / 5 通过」②三条红色断言 ③输入图像 → 黑屏翻折产物的对比图</span></div>
+    </figure>
+    <div class="grid3">
+      <div class="card"><h3>退出码 0</h3><p>程序没报错，<b>但不代表结果对</b>。</p></div>
+      <div class="card"><h3>断言只过 2 / 5</h3><p>产物文件与尺寸不符，<b>验收不通过</b>。</p></div>
+      <div class="card"><h3>产物图是黑的</h3><p>角点顺序错，图像整片翻折——<b>一眼可见</b>。</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>证据核验 · 失败态</span><span>05 / 14</span></div>
+</section>
+
+<!-- 6 实拍：轨迹 -->
+<section class="slide">
+  <div class="kicker">Demo · 2 / 3 智能体运行过程</div>
+  <h2>它不是一次性回答，而是<em style="font-style:normal;color:var(--blue)">五步推理</em></h2>
+  <div class="body split">
+    <figure class="shot" data-cap="S3 · 诊断卡 + AGENT TRACE 轨迹面板" style="height:400px">
+      <img src="shots/s3.png" alt="" onload="this.style.display='block';this.parentNode.classList.add('ok')" />
+      <div class="shot-tip"><b>S3 截图待放入 shots/s3.png</b><span>关键画面：右侧 AGENT TRACE 四条轨迹（读上下文 → 规划路径 → 调用模型 → 返回可用结果）+ 诊断卡"点位顺序错误"</span></div>
+    </figure>
+    <div>
+      <ul class="list">
+        <li><b>读取实验上下文</b>：当前步骤、验收标准、历史报错</li>
+        <li><b>规划处理路径</b>：候选模型链（云端优先 → 本地兜底）</li>
+        <li><b>调用并校验</b>：结构化校验失败会自动重试一次</li>
+        <li><b>引用失败断言</b>：诊断说的是「第 3、4 项顺序错」，依据就是那三条未通过项</li>
+      </ul>
+      <p class="lead" style="margin-top:14px">轨迹实时推送（SSE），评委能看到「它在想什么」，而不是只看到一句结论。</p>
+    </div>
+  </div>
+  <div class="foot"><span>智能体运行过程</span><span>06 / 14</span></div>
+</section>
+
+<!-- 7 实拍：通过 -->
+<section class="slide">
+  <div class="kicker">Demo · 3 / 3 复验通过</div>
+  <h2>最后一步，是学生自己改对的</h2>
+  <div class="body">
+    <figure class="shot" data-cap="S4 · 本步验收 5/5 通过 + 产物变成校正后的文档" style="flex:1;min-height:0">
+      <img src="shots/s4.png" alt="" onload="this.style.display='block';this.parentNode.classList.add('has-img')" />
+      <div class="shot-tip"><b>S4 截图待放入 shots/s4.png</b><span>关键画面：①「本步验收 5 / 5 通过」②产物对比右侧变成白底文档、边框完整 ③解锁条件三项全绿</span></div>
+    </figure>
+    <div class="grid3">
+      <div class="card"><h3>提示分三级</h3><p>L1 方向 → L2 位置 → L3 局部改法，<b>不给完整答案</b>。</p></div>
+      <div class="card"><h3>重跑才算数</h3><p>改完必须再运行一次，<b>断言全部通过才解锁</b>下一步。</p></div>
+      <div class="card"><h3>产物留档</h3><p>结果图、尺寸、hash 一起进证据链。</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>证据核验 · 通过态</span><span>07 / 14</span></div>
+</section>
+
+<!-- 8 教师视图 -->
+<section class="slide">
+  <div class="kicker">Teacher view · 过程留痕</div>
+  <h2>数据不是学生的自述，是<em style="font-style:normal;color:var(--blue)">系统记录的动作</em></h2>
+  <div class="body">
+    <figure class="shot" data-cap="S5 · 教师视图：概览统计 + 会话表 + 展开的过程时间线" style="flex:1;min-height:0">
+      <img src="shots/s5.png" alt="" onload="this.style.display='block';this.parentNode.classList.add('has-img')" />
+      <div class="shot-tip"><b>S5 截图待放入 shots/s5.png</b><span>关键画面：会话数 / 证据通过率 / 常见问题分布 + 会话表（点开一行显示时间线）</span></div>
+    </figure>
+    <div class="grid4">
+      <div class="card soft"><h3>谁卡住了</h3><p>按会话看已验收步骤</p></div>
+      <div class="card soft"><h3>卡在哪</h3><p>错误类型 Top5 分布</p></div>
+      <div class="card soft"><h3>是否自己改对</h3><p>首次运行→通过耗时</p></div>
+      <div class="card soft"><h3>隐私边界</h3><p>只存指纹，<b>不存代码正文</b></p></div>
+    </div>
+  </div>
+  <div class="foot"><span>教师侧 · 可推广性</span><span>08 / 14</span></div>
+</section>
+
+<!-- 9 AI 用在哪 -->
+<section class="slide">
+  <div class="kicker">Where AI actually works</div>
+  <h2>AI 负责解释，判据负责说话</h2>
+  <div class="body">
+    <table>
+      <thead><tr><th style="width:22%">环节</th><th style="width:39%">AI 负责</th><th>非 AI 负责（判据）</th></tr></thead>
+      <tbody>
+        <tr><td>解析指导书</td><td>抽取步骤与完成标准</td><td>文件类型 / 大小校验、文本截断</td></tr>
+        <tr><td>错误诊断</td><td>解释失败原因、给下一步检查</td><td>退出码、标准输出、产物尺寸断言</td></tr>
+        <tr><td>分级提示</td><td>按层级收敛范围</td><td>提示次数计数、层级上限</td></tr>
+        <tr><td>图片问答</td><td>描述可见内容</td><td>明确声明「图片不能证明实验通过」</td></tr>
+        <tr class="me"><td>步骤验收</td><td>只解释，不判定</td><td>断言判定，模型不可覆盖</td></tr>
+      </tbody>
+    </table>
+    <div class="grid3" style="margin-top:2px">
+      <div class="card"><h3>可降级</h3><p>云端 → 本地 → 规则兜底，<b>判定标准不降级</b>。</p></div>
+      <div class="card"><h3>可审计</h3><p>退出码、耗时、产物 hash、断言明细齐全。</p></div>
+      <div class="card"><h3>可见过程</h3><p>SSE 推送轨迹，页面实时可见。</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>不是套壳</span><span>09 / 14</span></div>
+</section>
+
+<!-- 10 架构 -->
+<section class="slide">
+  <div class="kicker">Architecture</div>
+  <h2>单进程可跑整站，沙箱与模型都可替换</h2>
+  <div class="body">
+    <div class="grid3">
+      <div class="card"><span class="tag">前端</span><h3 style="margin-top:10px">React 19 + Vite</h3><p>工作台、断言清单、产物对比、轨迹面板；构建产物由后端托管，无跨域。</p></div>
+      <div class="card"><span class="tag t">后端</span><h3 style="margin-top:10px">FastAPI 单进程</h3><p>Agent 服务（候选模型链 + 结构校验 + 兜底）、证据服务、教师视图、静态托管。</p></div>
+      <div class="card"><span class="tag a">执行</span><h3 style="margin-top:10px">受控沙箱</h3><p>独立目录 + 独立进程 + 超时强杀 + 输入白名单；可切容器级 <b>--network none</b>。</p></div>
+    </div>
+    <div class="card soft" style="margin-top:2px">
+      <h3>模型降级链（现场可拔网线验证）</h3>
+      <p>云端 OpenAI 兼容（qwen-plus / qwen-vl-plus）→ 本地 Ollama（qwen3.5:2b / qwen2.5vl:3b）→ 规则兜底。
+      三级都不影响验收：<b>验收只看执行证据</b>。</p>
+    </div>
+  </div>
+  <div class="foot"><span>技术实现</span><span>10 / 14</span></div>
+</section>
+
+<!-- 11 数据 -->
+<section class="slide">
+  <div class="kicker">Measured, not claimed</div>
+  <h2>实测数据（全部来自本机真实运行）</h2>
+  <div class="body">
+    <div class="kpi">
+      <div><strong>8–12<i> 秒</i></strong><span>云端错误诊断时延（连测 3 轮）</span></div>
+      <div><strong>200–280<i> ms</i></strong><span>沙箱执行一次 OpenCV 变换</span></div>
+      <div><strong>40</strong><span>自动化用例，8.6 秒全通过</span></div>
+      <div><strong>15</strong><span>上场前自检项（含真实执行链路）</span></div>
+      <div><strong>5.8<i> 秒</i></strong><span>云端图片描述</span></div>
+      <div><strong>44.7<i> 秒</i></strong><span>断网时本地视觉模型（降级路径）</span></div>
+    </div>
+    <p class="lead" style="margin-top:4px">口径说明：现场默认云端优先；本地模型仅作断网兜底，<b>判定标准两者一致</b>。</p>
+  </div>
+  <div class="foot"><span>实测效果</span><span>11 / 14</span></div>
+</section>
+
+<!-- 12 边界 -->
+<section class="slide">
+  <div class="kicker">Boundaries &amp; roadmap</div>
+  <h2>我们清楚自己的边界</h2>
+  <div class="body">
+    <div class="grid2">
+      <div class="card">
+        <h3 style="color:var(--amber)">当前限制（如实说明）</h3>
+        <ul class="list" style="font-size:13px">
+          <li>断言是<b>必要非充分</b>：证明跑通与产物合规，图像语义正确性由 Agent 代码审查补位</li>
+          <li>沙箱为<b>进程级</b>，生产需切容器 / gVisor</li>
+          <li>无登录与多租户；实验草稿存浏览器本地</li>
+          <li>诊断准确率尚无评测集，正在补</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3 style="color:var(--blue)">下一步（已在路线图）</h3>
+        <ul class="list" style="font-size:13px">
+          <li>账号与课程模型：教师端看板、班级进度</li>
+          <li>证据与提交记录归档：可导出、可复核</li>
+          <li>评测集：30–50 条真实错误样本，量化准确率</li>
+          <li>容器沙箱 + 可观测性（请求 ID、模型耗时与失败率）</li>
+        </ul>
+      </div>
+    </div>
+    <p class="lead">主动写出边界，是为了让「已经做到的部分」更可信。</p>
+  </div>
+  <div class="foot"><span>诚实边界</span><span>12 / 14</span></div>
+</section>
+
+<!-- 13 落地 -->
+<section class="slide">
+  <div class="kicker">Adoption &amp; business</div>
+  <h2>先在一门课里跑通，再复制到更多实验</h2>
+  <div class="body">
+    <div class="grid3">
+      <div class="card"><span class="tag t">试点</span><h3 style="margin-top:10px">深度学习 / 计算机视觉实验课</h3><p>一次课 90 分钟完成采集：系统自动记过程，课后出一页汇总（常见错误 Top5、单步排错耗时）。</p></div>
+      <div class="card"><span class="tag">可迁移</span><h3 style="margin-top:10px">有可执行产物的课程</h3><p>断言库可扩展：数据分析、嵌入式、网络实验等，共用「解析—判定—留痕」引擎。</p></div>
+      <div class="card"><span class="tag a">模式</span><h3 style="margin-top:10px">B2B2C</h3><p>学院 / 实验中心按课程包或席位付费，学生免费；本地部署版按授权收费。</p></div>
+    </div>
+    <div class="card soft">
+      <h3>试点数据（采访后填入真实数字，不虚构）</h3>
+      <p>试用人数 ____ 人 · 首次通过率 ____%（__ / __） · 单步排错平均耗时 ____ 分钟 · 主观评价 ____/5（n=__）</p>
+    </div>
+  </div>
+  <div class="foot"><span>实用价值</span><span>13 / 14</span></div>
+</section>
+
+<!-- 14 收尾 -->
+<section class="slide">
+  <div class="kicker">Closing</div>
+  <div class="body" style="justify-content:center">
+    <p class="quote">这一屏上的每一个勾，<br />都来自一次<em>真实运行</em>。</p>
+    <div class="rule" style="width:90px;height:3px"></div>
+    <p class="lead" style="font-size:17px;max-width:780px">
+      LabPilot 智实验 —— 把实验过程变成可复现、可核验的证据。谢谢。
+    </p>
+  </div>
+  <div class="foot"><span>谢谢 · 欢迎提问</span><span>14 / 14</span></div>
+</section>
+
+</div>
+
+<div class="nav">
+  <button onclick="go(-1)">←</button>
+  <button onclick="go(1)">→</button>
+  <div class="pbar"><i id="pbar"></i></div>
+  <span id="counter">1 / 14</span>
+  <button onclick="toggleNotes()">备注 N</button>
+  <button onclick="toggleFull()">全屏 F</button>
+</div>
+
+<aside class="notes" id="notes"></aside>
+
+<script>
+const slides = [...document.querySelectorAll('.slide')]
+const SCRIPT = [
+  ['封面','30 秒','开场只说三句：项目名、一句话定位、"学生提交的不再是一句我改好了，而是可复现的证据"。不要念目录。'],
+  ['问题','60 秒','用一句真实场景开场："这段代码退出码是 0，学生以为完成，其实结果整片是黑的。"然后指出三个"看不见"：学生看不见下一步、教师看不见过程、通用 AI 看不见是否真跑过。落点："缺的不是会讲题的 AI，是能核对过程的判据。"'],
+  ['对比','50 秒','不要逐格念表格。只说一句："通用模型能讲不能核，判题系统能核但只认题库，人工批改看得准但没有留痕。我们同时做到能核、对齐指导书、可追溯。"口播差异化的那句结论。'],
+  ['证据链','70 秒','这是核心页，慢讲。六步走一遍，但重点在 04 判定："通过与否来自退出码、输出和产物断言，模型不能推翻。"再补一句"模型只做解释和分级提示"。'],
+  ['实拍 2/5','70 秒','指着截图讲三个数字：退出码 0、断言 2/5、产物是黑的。金句："程序没报错，不代表结果对。"这是全片最有说服力的一屏。'],
+  ['实拍轨迹','70 秒','指着 AGENT TRACE 逐条念：读上下文 → 规划路径 → 调用模型 → 返回结果。然后说"它说的是第 3、4 项顺序错，依据就是刚才那三条未通过项"。强调不是一次性回答。'],
+  ['实拍 5/5','60 秒','对比前一屏：同一段代码、同一套断言，只改了目标点顺序。指出"提示分三级、不给答案""改完必须重跑""产物留档"。'],
+  ['教师视图','50 秒','切换视角："同一批数据，教师看到的是谁卡住了、卡在哪、是否自己改对。"补一句隐私边界：只存指纹，不存代码正文。'],
+  ['AI 用在哪','60 秒','这张表是防御性答辩武器。念法：左列是 AI 干的，右列是判据干的，最后一行加粗——"步骤验收，模型只解释不判定"。三条工程约束：可降级、可审计、可见过程。'],
+  ['架构','45 秒','三层一句话过：前端托管、单进程后端、受控沙箱。重点说降级链，并邀请现场验证："拔掉网线也能跑，判定标准不变。"'],
+  ['数据','40 秒','只念三组：8–12 秒诊断、200–280 毫秒执行、40 个用例。强调"这些是本机实测，不是估算"。'],
+  ['边界','45 秒','主动认边界是最加分的 45 秒。念完四条限制后说一句："主动写出边界，是为了让已经做到的部分更可信。"然后给路线图。'],
+  ['落地','40 秒','说试点方案与可迁移性，商业模式一句话（B2B2C 按课程包）。试点数字若已有真实数据就念，没有就说"正在采集"，不要编。'],
+  ['收尾','20 秒','只念那一句金句，停两秒，说"谢谢"。不要长篇总结。']
+]
+let cur = 0
+function render(){
+  slides.forEach((s,i)=>s.classList.toggle('active', i===cur))
+  document.getElementById('counter').textContent = `${cur+1} / ${slides.length}`
+  document.getElementById('pbar').style.width = `${(cur+1)/slides.length*100}%`
+  const [name,time,text] = SCRIPT[cur] || ['','','']
+  const notes = document.getElementById('notes')
+  notes.innerHTML = `<h4>备注 · ${name}</h4><time>建议 ${time}</time><p>${text}</p>`
+  history.replaceState(null,'',`#${cur+1}`)
+}
+function go(step){ cur = Math.min(slides.length-1, Math.max(0, cur+step)); render() }
+function toggleNotes(){ document.getElementById('notes').classList.toggle('show') }
+function toggleFull(){ document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen() }
+document.addEventListener('keydown', e=>{
+  if(['ArrowRight','PageDown',' '].includes(e.key)){ e.preventDefault(); go(1) }
+  if(['ArrowLeft','PageUp'].includes(e.key)){ e.preventDefault(); go(-1) }
+  if(e.key.toLowerCase()==='n') toggleNotes()
+  if(e.key.toLowerCase()==='f') toggleFull()
+  if(e.key==='Home'){ cur=0; render() }
+  if(e.key==='End'){ cur=slides.length-1; render() }
+})
+const fromHash = parseInt(location.hash.replace('#',''),10)
+if(fromHash>=1 && fromHash<=slides.length) cur = fromHash-1
+
+// 自适应窗口：整块幻灯片等比缩放，避免出现滚动条
+function fit(){
+  const deck = document.getElementById('deck')
+  const scale = Math.min(window.innerWidth / 1280, (window.innerHeight - 72) / 720)
+  deck.style.transform = `scale(${Math.min(scale, 1.4)})`
+}
+window.addEventListener('resize', fit)
+window.addEventListener('hashchange', () => {
+  const target = parseInt(location.hash.replace('#',''),10)
+  if(target>=1 && target<=slides.length){ cur = target-1; render() }
+})
+fit()
+render()
+</script>
+</body>
+</html>

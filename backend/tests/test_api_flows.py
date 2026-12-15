@@ -5,6 +5,7 @@ from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 
+import isolation  # noqa: F401  必须早于 app.main，避免读取本机 .env 的本地模型配置
 from docx import Document
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
@@ -141,7 +142,7 @@ class ApiFlowTests(unittest.IsolatedAsyncioTestCase):
     async def test_case_7_malformed_provider_output_uses_fallback(self):
         payload = {"action": "diagnose_error", "student_input": "角点顺序错误"}
         with patch.dict(os.environ, {"AI_BASE_URL": "http://example.invalid/v1", "AI_API_KEY": "test", "AI_TEXT_MODEL": "test"}):
-            with patch.object(agent_service, "_call_model", return_value={"diagnosis": "missing required fields"}):
+            with patch.object(agent_service, "_call_model", return_value={"problem_type": "syntax"}):
                 status, result = await request("POST", "/api/v1/agent/run", json.dumps(payload).encode())
         self.assertEqual(status, 200)
         self.assertEqual(result["source"], "fallback")

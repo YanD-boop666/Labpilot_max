@@ -1,8 +1,14 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { correctedCode, demoStep1Code, demoStep2Code, demoStep3Code, demoStep4Code, demoStep5Code } from '../data/mock'
-import { analyzeUploadedImage, runAgent } from '../api/agent'
+import { analyzeUploadedImage, runAgent, streamAgent } from '../api/agent'
+import type { AgentTraceEvent, EvidenceResult } from '../api/agent'
+import { ActivityTimeline } from '../components/ActivityTimeline'
+import { AgentTrace } from '../components/AgentTrace'
 import { DiagnosisCard } from '../components/DiagnosisCard'
+import { EvidencePanel } from '../components/EvidencePanel'
+import { ProjectHeader } from '../components/ProjectHeader'
+import { UnlockChecklist } from '../components/UnlockChecklist'
 import { useDemo } from '../state/demo'
 import { getSessionExperiment, getSessionSteps } from '../utils/experimentSession'
 
@@ -63,6 +69,14 @@ export function WorkspacePage() {
   const [imageFile, setImageFile] = useState<File | null>(null)
   const [imageQuestion, setImageQuestion] = useState('请描述图片中与当前实验相关的内容，并指出我还需要验证什么。')
   const [agentQuestion, setAgentQuestion] = useState('')
+  const [trace, setTrace] = useState<AgentTraceEvent[]>([])
+  // 顶部展示"最后保存时间"，状态每次变化都会写回 localStorage
+  const [savedAt, setSavedAt] = useState(() => Date.now())
+  useEffect(() => { setSavedAt(Date.now()) }, [state])
+  // 心跳事件只保留最新一条，避免每 1.2 秒往列表里塞一项
+  const pushTrace = (event: AgentTraceEvent) => setTrace(previous => event.type === 'tick'
+    ? [...previous.filter(item => item.type !== 'tick'), event]
+    : [...previous, event])
   const [questionResponse, setQuestionResponse] = useState<import('../api/agent').AgentResponse | null>(null)
   const stage = state.resultChecked ? 'checked' : state.diagnosisShown ? 'diagnosis' : 'ready'
   const diagnosis = state.agentResponse?.action === 'diagnose_error' ? state.agentResponse : null
@@ -168,8 +182,9 @@ export function WorkspacePage() {
     }
     setAgentBusy(true)
     setAgentError('')
+    setTrace([])
     try {
-      const response = await runAgent('diagnose_error', callContext(state.codeSnippet))
+      const response = await streamAgent('diagnose_error', callContext(state.codeSnippet), pushTrace)
       const rulePassed = isPackagedDemo && response.source === 'fallback' && ['demo_step1_ready', 'demo_step2_ready', 'demo_rule_pass', 'demo_step4_ready', 'demo_step5_ready'].includes(response.problem_type || '')
       const isRevision = state.diagnosisShown && state.codeSnippet !== state.lastSubmittedCode
       setState({
@@ -212,8 +227,9 @@ export function WorkspacePage() {
     const nextLevel = Math.min(3, state.hintLevel + 1)
     setAgentBusy(true)
     setAgentError('')
+    setTrace([])
     try {
-      const response = await runAgent('generate_hint', callContext(state.codeSnippet, nextLevel))
+      const response = await streamAgent('generate_hint', callContext(state.codeSnippet, nextLevel), pushTrace)
       setState({ agentResponse: { ...state.agentResponse, source: response.source, status: response.status, hint: response.hint, next_action: response.next_action, hint_level: response.hint_level, action: 'diagnose_error' }, hintLevel: response.hint_level || nextLevel, hintRequests: state.hintRequests + 1 })
     } catch (cause) {
       setAgentError(cause instanceof Error ? cause.message : '无法获取下一层提示。')
@@ -247,11 +263,37 @@ export function WorkspacePage() {
     }
   }
 
+  const handleEvidencePassed = (evidence: EvidenceResult) => {
+    const artifact = evidence.artifacts.find(item => item.width && item.height)
+    const summary = `沙箱执行通过 · exit ${evidence.exit_code} · ${evidence.duration_ms}ms${artifact ? ` · ${artifact.name} ${artifact.width}×${artifact.height}` : ''} · 断言 ${evidence.checks.length} 项全部成立`
+    setState({
+      selfTestPassed: true,
+      resultChecked: true,
+      selectedStep: selected.id,
+      completedSteps: [...new Set([...state.completedSteps, selected.id])],
+      selfTestedSteps: [...new Set([...state.selfTestedSteps, selected.id])],
+      successfulFixes: state.successfulFixes + (selected.id === 3 ? 1 : 0),
+      selfTestEvidence: summary,
+    })
+    setVerifyFeedback('')
+  }
+
   return <div className="workspace-page">
-    <div className="workspace-top">
-      <div className="workspace-title"><div className="breadcrumb compact"><Link to="/">我的实验</Link><span>／</span><b>{sessionExperiment.code}</b></div><h1>{sessionExperiment.title}</h1><div className="workspace-meta"><span className="tag subtle">{sessionExperiment.course}</span><span>当前任务：Step {selected.id} {selected.title}</span></div></div>
-      <div className="workspace-top-right"><div className="progress-number"><strong>{state.completedSteps.length}<em> / {sessionSteps.length}</em></strong><span>步骤已验收</span></div><div className="progress-track"><span style={{ width: `${Math.round(state.completedSteps.length / sessionSteps.length * 100)}%` }} /></div><button className="icon-button" title="查看实验资料" onClick={() => setMaterialOpen(true)}>▤ <span>实验资料</span></button></div>
-    </div>
+    <ProjectHeader
+      course={sessionExperiment.course}
+      code={sessionExperiment.code}
+      title={sessionExperiment.title}
+      documentName={sessionExperiment.document}
+      documentSource={state.documentSource}
+      completed={state.completedSteps.length}
+      total={sessionSteps.length}
+      currentStepLabel={`${selected.id} ${selected.title}`}
+      diagnosisCount={state.previousErrors.length}
+      hintCount={state.hintRequests}
+      verifiedSteps={state.selfTestedSteps.length}
+      savedAt={savedAt}
+      onOpenMaterials={() => setMaterialOpen(true)}
+    />
 
     {isPackagedDemo && <DemoGuide step={selected.id} completedSteps={state.completedSteps} canFillSelfTest={state.revisionSubmitted && !state.codeModified && !state.selfTestPassed} nextStep={sessionSteps.find(item => item.id === selected.id + 1)?.id} onLoadEvidence={loadDemoEvidence} onFillSelfTest={fillDemoSelfTest} onNextStep={goToNextDemoStep} />}
     <div className="workspace-grid">
@@ -266,16 +308,18 @@ export function WorkspacePage() {
           <div className="image-question-panel"><div className="image-question-heading"><div><span className="section-kicker">VISION INPUT</span><h3>上传图片，让 Agent 描述 OpenCV 结果</h3></div>{state.imageName && <button className="plain-close" title="移除图片" onClick={() => { setImageFile(null); setState({ imageName: '', imageDataUrl: '', imageAnalysis: null }) }}>×</button>}</div><input ref={imageUploadRef} type="file" className="visually-hidden" accept="image/png,image/jpeg,image/webp" disabled={agentBusy} onChange={event => { const file = event.target.files?.[0]; if (file) void loadImageFile(file) }} />{state.imageDataUrl ? <div className="image-upload-preview"><img src={state.imageDataUrl} alt={`已选择图片 ${state.imageName}`} /><div><strong>{state.imageName}</strong><small>图片只随当前会话暂存，重置实验会清除。</small></div></div> : <button className="image-picker" disabled={agentBusy} onClick={() => imageUploadRef.current?.click()}>选择 PNG / JPG / WEBP 图片</button>}<textarea className="image-question-input" aria-label="图片问题" value={imageQuestion} disabled={agentBusy} onChange={event => setImageQuestion(event.target.value)} placeholder="例如：图中哪个区域像是透视变换的输入？" /><div className="image-actions"><button className="button primary small" disabled={agentBusy || !state.imageDataUrl} onClick={() => void askAboutImage('请先客观描述图片中可见的内容，再结合当前 OpenCV 实验说明它可能对应的输入、输出或异常，并列出需要我实际验证的项目。')}>{agentBusy ? '视觉模型分析中…' : '描述图片'}</button><button className="button secondary small" disabled={agentBusy || !state.imageDataUrl} onClick={() => void askAboutImage()}>{agentBusy ? '请稍候…' : '询问图片 →'}</button></div>{state.imageAnalysis && <p className="image-analysis-status">{state.imageAnalysis.vision_available === false ? '视觉模型暂不可用，已返回替代建议。' : '已完成图片分析；请区分图片观察与实际运行结果。'}</p>}</div><p className="image-upload-note">图片会携带当前实验步骤和已有证据；千问视觉模型只描述可见内容，不会把静态图片直接判定为实验通过。</p>
         </div>
 
-        <div className="panel check-panel"><div className="panel-header"><div><span className="section-kicker">VERIFICATION · STUDENT SELF-TEST</span><h2>修改后自测</h2></div><span className={`tag ${state.selfTestPassed ? 'green' : 'amber'}`}>{state.selfTestPassed ? '自测已确认' : state.revisionSubmitted && !state.codeModified ? '等待自测结果' : state.diagnosisShown ? '先修改并重新提交' : '等待诊断'}</span></div><div className="check-row"><span className="check-circle complete">✓</span><div><strong>实验要求已解析</strong><p>当前步骤的完成标准与提交物已载入。</p></div></div><div className="check-row"><span className={`check-circle ${state.selfTestPassed ? 'complete' : 'pending'}`}>{state.selfTestPassed ? '✓' : '!'}</span><div><strong>运行结果自测</strong><p>{state.selfTestPassed ? '已记录你的本地运行/结果检查说明。Agent 的代码诊断本身不会自动通过步骤。' : state.revisionSubmitted && !state.codeModified ? '请先在本机运行修改后的代码，再粘贴运行输出或结果检查说明。' : state.diagnosisShown ? '需要修改代码并重新提交诊断后，才能填写自测结果。' : '先提交当前代码，查看 Agent 诊断。'}</p></div></div>{state.revisionSubmitted && !state.codeModified && !state.selfTestPassed && <textarea className="self-test-evidence" aria-label="自测运行结果" placeholder="粘贴本地运行输出，或简述检查结果（例如：无报错；输出尺寸 480×320；目标区域完整）" value={state.selfTestEvidence} onChange={event => { setState({ selfTestEvidence: event.target.value }); setVerifyFeedback('') }} />}{state.selfTestPassed && <p className="self-test-record">自测记录：{state.selfTestEvidence}</p>}{verifyFeedback && <p className="agent-error" role="alert">Agent 核验未通过：{verifyFeedback}</p>}<div className="check-actions"><button className="button primary small" disabled={!state.revisionSubmitted || state.codeModified || !state.selfTestEvidence.trim() || state.selfTestPassed || agentBusy} onClick={() => void confirmSelfTest()}>{agentBusy ? 'Agent 核验中…' : state.selfTestPassed ? '本步自测通过 ✓' : '提交自测结果并解锁下一步 →'}</button>{state.selfTestPassed ? <Link className="text-link" to="/experiments/demo/completed">查看学习分析 ↗</Link> : <span className="text-link muted">自测通过后才会解锁下一步</span>}</div>{isPackagedDemo && state.selfTestPassed && <button className="button secondary full" onClick={() => { setState({ completedSteps: sessionSteps.map(step => step.id), resultChecked: true, demoCompletionPreset: true }); navigate('/experiments/demo/completed') }}>切换至预置完成记录（演示数据） →</button>}</div>
+        <div className="panel check-panel"><div className="panel-header"><div><span className="section-kicker">VERIFICATION · STUDENT SELF-TEST</span><h2>修改后自测</h2></div><span className={`tag ${state.selfTestPassed ? 'green' : 'amber'}`}>{state.selfTestPassed ? '自测已确认' : state.revisionSubmitted && !state.codeModified ? '等待自测结果' : state.diagnosisShown ? '先修改并重新提交' : '等待诊断'}</span></div><div className="check-row"><span className="check-circle complete">✓</span><div><strong>实验要求已解析</strong><p>当前步骤的完成标准与提交物已载入。</p></div></div><div className="check-row"><span className={`check-circle ${state.selfTestPassed ? 'complete' : 'pending'}`}>{state.selfTestPassed ? '✓' : '!'}</span><div><strong>运行结果自测</strong><p>{state.selfTestPassed ? '已记录本步的真实执行证据。Agent 的代码诊断本身不会自动通过步骤。' : state.revisionSubmitted && !state.codeModified ? '点上方「运行并核验断言」，由沙箱真实执行本步代码。' : state.diagnosisShown ? '需要修改代码并重新提交诊断后，才能填写自测结果。' : '先提交当前代码，查看 Agent 诊断。'}</p></div></div><EvidencePanel code={state.codeSnippet} stepId={selected.id} experimentCode={sessionExperiment.code} assets={isPackagedDemo ? ['demo_input.png'] : undefined} disabled={agentBusy} onPassed={handleEvidencePassed} inputImage={isPackagedDemo ? '/demo/demo_input.png' : undefined} />{state.revisionSubmitted && !state.codeModified && !state.selfTestPassed && <textarea className="self-test-evidence" aria-label="自测运行结果" placeholder="粘贴本地运行输出，或简述检查结果（例如：无报错；输出尺寸 480×320；目标区域完整）" value={state.selfTestEvidence} onChange={event => { setState({ selfTestEvidence: event.target.value }); setVerifyFeedback('') }} />}{state.selfTestPassed && <p className="self-test-record">自测记录：{state.selfTestEvidence}</p>}{verifyFeedback && <p className="agent-error" role="alert">Agent 核验未通过：{verifyFeedback}</p>}<UnlockChecklist parsed={!!state.parsedExperiment || isPackagedDemo} evidencePassed={state.selfTestPassed} /><div className="check-actions"><button className="button primary small" disabled={!state.revisionSubmitted || state.codeModified || !state.selfTestEvidence.trim() || state.selfTestPassed || agentBusy} onClick={() => void confirmSelfTest()}>{agentBusy ? 'Agent 核验中…' : state.selfTestPassed ? '本步自测通过 ✓' : '提交自测结果并解锁下一步 →'}</button>{state.selfTestPassed ? <Link className="text-link" to="/experiments/demo/completed">查看学习分析 ↗</Link> : <span className="text-link muted">自测通过后才会解锁下一步</span>}</div>{isPackagedDemo && state.selfTestPassed && <button className="button secondary full" onClick={() => { setState({ completedSteps: sessionSteps.map(step => step.id), resultChecked: true, demoCompletionPreset: true }); navigate('/experiments/demo/completed') }}>切换至预置完成记录（演示数据） →</button>}</div>
       </section>
 
       <aside className="agent-column panel"><div className="agent-header"><div className="agent-avatar"><span>✦</span></div><div><strong>LabPilot Agent</strong><small>当前任务的实验领航员</small></div><span className="agent-online" /></div><div className="agent-context"><span className="section-kicker">CURRENT CONTEXT</span><p>正在关注 <b>Step {selected.id} · {selected.title}</b></p><div><span>指导书要求</span><span>历史问题</span><span>提交证据</span></div></div>
-        <div className="agent-body"><div className="agent-status"><span className={`status-beacon ${stage}`} />{stage === 'checked' ? '本步检查已完成' : stage === 'diagnosis' ? '已定位一个可能问题' : '已准备好协助当前任务'}</div><div className="agent-question-panel"><div><span className="card-eyebrow">ASK LABPILOT</span><strong>不只是纠错，也可以直接提问</strong></div><textarea aria-label="询问 Agent" value={agentQuestion} disabled={agentBusy} onChange={event => setAgentQuestion(event.target.value)} placeholder="例如：为什么角点必须保持同一顺序？" /><button className="button secondary full" disabled={agentBusy || !agentQuestion.trim()} onClick={askAgentQuestion}>{agentBusy ? 'Agent 思考中…' : '提问并结合当前步骤回答 →'}</button></div>
-          {questionResponse && <div className="question-answer-card"><span className="card-eyebrow">学生提问 · {questionResponse.source === 'model' ? 'Agent' : 'Fallback'}</span><h3>{questionResponse.answer}</h3>{questionResponse.learning_points?.map(point => <p key={point}>· {point}</p>)}{questionResponse.suggested_check && <div className="diagnosis-action next"><strong>建议验证</strong><p>{questionResponse.suggested_check}</p></div>}</div>}{state.imageAnalysis && <div className="image-analysis-card"><span className="card-eyebrow">图片问答 · {state.imageAnalysis.source === 'model' ? '千问视觉模型' : 'Fallback'}</span><h3>{state.imageAnalysis.image_summary || state.imageAnalysis.diagnosis}</h3>{state.imageAnalysis.image_findings?.map(finding => <p key={finding}>· {finding}</p>)}{state.imageAnalysis.next_action && <div className="diagnosis-action next"><strong>下一步检查</strong><p>{state.imageAnalysis.next_action}</p></div>}</div>}
+        <div className="agent-body"><div className="agent-status"><span className={`status-beacon ${stage}`} />{stage === 'checked' ? '本步检查已完成' : stage === 'diagnosis' ? '已定位一个可能问题' : '已准备好协助当前任务'}</div>
+          <AgentTrace events={trace} busy={agentBusy} />
+          <div className="agent-question-panel"><div><span className="card-eyebrow">ASK LABPILOT</span><strong>不只是纠错，也可以直接提问</strong></div><textarea aria-label="询问 Agent" value={agentQuestion} disabled={agentBusy} onChange={event => setAgentQuestion(event.target.value)} placeholder="例如：为什么角点必须保持同一顺序？" /><button className="button secondary full" disabled={agentBusy || !agentQuestion.trim()} onClick={askAgentQuestion}>{agentBusy ? 'Agent 思考中…' : '提问并结合当前步骤回答 →'}</button></div>
+          {questionResponse && <div className="question-answer-card"><span className="card-eyebrow">学生提问 · {questionResponse.source === 'model' ? 'Agent' : 'Fallback'}</span><h3>{questionResponse.answer}</h3>{questionResponse.learning_points?.map(point => <p key={point}>· {point}</p>)}{questionResponse.suggested_check && <div className="diagnosis-action next"><strong>建议验证</strong><p>{questionResponse.suggested_check}</p></div>}</div>}{state.imageAnalysis && <div className="image-analysis-card"><span className="card-eyebrow">图片问答 · {state.imageAnalysis.source === 'model' ? '千问视觉模型' : 'Fallback'}</span><h3>{state.imageAnalysis.image_summary || state.imageAnalysis.diagnosis}</h3>{state.imageAnalysis.image_findings?.map(finding => <p key={finding}>· {finding}</p>)}{state.imageAnalysis.source === 'fallback' && state.imageAnalysis.diagnosis && <p className="image-analysis-reason">{state.imageAnalysis.diagnosis}</p>}{state.imageAnalysis.next_action && <div className="diagnosis-action next"><strong>下一步检查</strong><p>{state.imageAnalysis.next_action}</p></div>}</div>}
           {state.resultChecked ? <div className="diagnosis-complete-card"><span className="completion-mark">✓</span><span className="card-eyebrow">学生自测记录</span><h3>本步自测记录已提交</h3><p>{state.selfTestEvidence || '已提交结果检查说明。'}</p></div> : diagnosis && state.diagnosisShown ? <DiagnosisCard diagnosis={diagnosis} fallbackLocation={`Step ${selected.id} · ${selected.title}`} /> : !questionResponse && !state.imageAnalysis && <div className="agent-empty"><div className="agent-spark">✧</div><h3>遇到问题，先从当前步骤开始。</h3><p>输入代码或报错文本，也可以上传图片描述现象，或直接向 Agent 提问。</p></div>}
           {agentError && <div className="agent-error" role="alert">{agentError}</div>}
           <div className="agent-buttons">{state.diagnosisShown && !state.resultChecked && <><button className="button secondary full" disabled={agentBusy || state.hintLevel >= 3} onClick={requestHint}>{agentBusy ? '正在请求提示…' : '给我下一层提示'} <span>{state.hintLevel}/3</span></button>{isDemo && selected.id === 3 && !state.codeModified && !state.revisionSubmitted && <button className="button secondary full" onClick={() => setState({ codeSnippet: correctedCode, codeModified: true })}>演示：按提示修改代码 <span>✎</span></button>}{state.codeModified && <p className="agent-next-step">内容已修改。再次提交诊断后，还需要单独记录自测结果。</p>}</>}{!state.diagnosisShown && <p className="agent-next-step">提交当前内容后，我会结合本步要求说明问题位置和下一项检查。</p>}</div>
-        </div><div className="agent-footer"><span>ⓘ</span> 诊断与提示由后端 Agent 处理；模型不可用时使用 Fallback。<button onClick={reset}>重置演示</button></div></aside>
+        </div><ActivityTimeline refreshKey={state.previousErrors.length + state.hintRequests + state.selfTestedSteps.length + state.completedSteps.length} /><div className="agent-footer"><span>ⓘ</span> 诊断与提示由后端 Agent 处理；模型不可用时使用 Fallback。<button onClick={reset}>重置演示</button></div></aside>
     </div>
 
     {materialOpen && <div className="drawer-backdrop" onClick={() => setMaterialOpen(false)}><aside className="material-drawer" onClick={event => event.stopPropagation()}><div className="drawer-heading"><div><span className="section-kicker">EXPERIMENT MATERIALS</span><h2>实验资料</h2></div><button className="plain-close" onClick={() => setMaterialOpen(false)}>×</button></div><div className="material-file"><span>▤</span><div><strong>{sessionExperiment.document}</strong><small>指导书 · {isDemo ? '演示材料' : '上传材料'}</small></div></div><h3>实验目标</h3><p>{sessionExperiment.goal}</p><h3>实验环境</h3><p>{sessionExperiment.environment}</p><h3>最终提交物</h3>{sessionExperiment.deliverables.map(item => <div className="deliverable" key={item}><span>✓</span>{item}</div>)}<Link className="button secondary full" to="/experiments/review" onClick={() => setMaterialOpen(false)}>查看解析结果</Link></aside></div>}

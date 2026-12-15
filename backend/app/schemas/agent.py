@@ -18,6 +18,8 @@ class AgentRequest(BaseModel):
     image_name: str = ""
     image_question: str = ""
     question: str = ""
+    # 沙箱真实执行证据（/api/v1/evidence/run 的结果），用于 verify_evidence 的判定依据
+    evidence: dict[str, Any] = Field(default_factory=dict)
 
 
 class ExperimentStep(BaseModel):
